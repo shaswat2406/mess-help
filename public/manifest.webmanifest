@@ -1,0 +1,18 @@
+{
+  "name": "Mess Help — Boys Hostel Menu",
+  "short_name": "Mess Help",
+  "description": "Live 14-day rotating hostel mess menu, meal countdowns, and seasonal dishes.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fbf9f5",
+  "theme_color": "#165b3d",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
