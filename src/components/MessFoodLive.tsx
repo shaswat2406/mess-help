@@ -47,11 +47,13 @@ interface MessFoodLiveProps {
 
 const MEAL_ORDER: MealId[] = ['breakfast', 'lunch', 'snacks', 'dinner'];
 
+const BASE_URL = import.meta.env.BASE_URL;
+
 const MEAL_IMAGES: Record<MealId, string> = {
-  breakfast: '/images/breakfast.jpg',
-  lunch: '/images/lunch.jpg',
-  snacks: '/images/snacks.jpg',
-  dinner: '/images/dinner.jpg',
+  breakfast: `${BASE_URL}images/breakfast.jpg`,
+  lunch: `${BASE_URL}images/lunch.jpg`,
+  snacks: `${BASE_URL}images/snacks.jpg`,
+  dinner: `${BASE_URL}images/dinner.jpg`,
 };
 
 const SHORT_MEAL_TITLE: Record<MealId, string> = {
@@ -342,7 +344,7 @@ export function MessFoodLive({
               <div className="sub-food-head-left">
                 <img
                   className="sub-food-thumb"
-                  src="/images/north_breakfast.jpg"
+                  src={`${BASE_URL}images/north_breakfast.jpg`}
                   alt="North Indian Breakfast"
                 />
                 <h4 className="sub-food-title">North Indian</h4>
@@ -367,7 +369,7 @@ export function MessFoodLive({
               <div className="sub-food-head-left">
                 <img
                   className="sub-food-thumb"
-                  src="/images/south_breakfast.jpg"
+                  src={`${BASE_URL}images/south_breakfast.jpg`}
                   alt="South Indian Breakfast"
                 />
                 <h4 className="sub-food-title">South Indian</h4>
@@ -388,7 +390,7 @@ export function MessFoodLive({
               <div className="sub-food-head-left">
                 <img
                   className="sub-food-thumb"
-                  src="/images/healthy_sides.jpg"
+                  src={`${BASE_URL}images/healthy_sides.jpg`}
                   alt="Healthy and Sides"
                 />
                 <h4 className="sub-food-title">Healthy &amp; Sides</h4>
@@ -419,7 +421,7 @@ export function MessFoodLive({
               <div className="sub-food-head-left">
                 <img
                   className="sub-food-thumb"
-                  src="/images/breakfast.jpg"
+                  src={`${BASE_URL}images/breakfast.jpg`}
                   alt="Hot Beverages"
                 />
                 <h4 className="sub-food-title">Beverages</h4>
@@ -451,7 +453,7 @@ export function MessFoodLive({
               <div className="sub-food-head-left">
                 <img
                   className="sub-food-thumb"
-                  src="/images/snacks.jpg"
+                  src={`${BASE_URL}images/snacks.jpg`}
                   alt="Evening Snack"
                 />
                 <h4 className="sub-food-title">Snack Counter</h4>
@@ -474,7 +476,7 @@ export function MessFoodLive({
               <div className="sub-food-head-left">
                 <img
                   className="sub-food-thumb"
-                  src="/images/breakfast.jpg"
+                  src={`${BASE_URL}images/breakfast.jpg`}
                   alt="Tea and Coffee"
                 />
                 <h4 className="sub-food-title">Tea &amp; Beverages</h4>
@@ -508,7 +510,7 @@ export function MessFoodLive({
             <div className="sub-food-head-left">
               <img
                 className="sub-food-thumb"
-                src={isLunch ? '/images/lunch.jpg' : '/images/dinner.jpg'}
+                src={isLunch ? `${BASE_URL}images/lunch.jpg` : `${BASE_URL}images/dinner.jpg`}
                 alt="North Indian"
               />
               <h4 className="sub-food-title">North Indian</h4>
@@ -536,7 +538,7 @@ export function MessFoodLive({
             <div className="sub-food-head-left">
               <img
                 className="sub-food-thumb"
-                src="/images/south_breakfast.jpg"
+                src={`${BASE_URL}images/south_breakfast.jpg`}
                 alt="South Indian"
               />
               <h4 className="sub-food-title">South Indian</h4>
@@ -564,7 +566,7 @@ export function MessFoodLive({
             <div className="sub-food-head-left">
               <img
                 className="sub-food-thumb"
-                src="/images/healthy_sides.jpg"
+                src={`${BASE_URL}images/healthy_sides.jpg`}
                 alt="Breads and Salad"
               />
               <h4 className="sub-food-title">Breads &amp; Sides</h4>
@@ -589,7 +591,7 @@ export function MessFoodLive({
             <div className="sub-food-head-left">
               <img
                 className="sub-food-thumb"
-                src={isLunch ? '/images/snacks.jpg' : '/images/dinner.jpg'}
+                src={isLunch ? `${BASE_URL}images/snacks.jpg` : `${BASE_URL}images/dinner.jpg`}
                 alt={isLunch ? 'Curd and Raita' : 'Dessert'}
               />
               <h4 className="sub-food-title">
