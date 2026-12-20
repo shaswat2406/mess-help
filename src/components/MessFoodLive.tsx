@@ -63,6 +63,8 @@ const MEAL_ART: Record<MealId, string> = {
   dinner: `${BASE_URL}images/dinner.jpg`,
 };
 
+const HERO_BOWL_ART = `${BASE_URL}images/hero-bowl.jpg`;
+
 function formatCompactTiming(display: string): string {
   const m = display.match(
     /^0?(\d{1,2}:\d{2})\s*(AM|PM)\s*–\s*0?(\d{1,2}:\d{2})\s*(AM|PM)$/i,
@@ -573,11 +575,27 @@ export function MessFoodLive({
           </div>
 
           <div className="hero-art-sun">
-            <div className="sun-disc" aria-hidden="true" />
+            <svg
+              className="hero-kumo-svg"
+              viewBox="0 0 96 48"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M12 32c-5 0-8-3-8-7s3-7 8-7c2-7 9-11 17-10 6-5 16-4 21 3h10c6 0 11 4 11 9s-4 9-10 9H12z"
+                fill="currentColor"
+                opacity="0.22"
+              />
+              <path
+                d="M58 14c-3 0-5-2-5-4.5s2-4.5 5-4.5c1.5-4 6.5-5 11-3.5 4-2.5 10-1 12 3.5h6c3.5 0 6 2 6 5s-2.5 4-6 4H58z"
+                fill="currentColor"
+                opacity="0.28"
+              />
+            </svg>
             <img
               className="hero-plate-img"
-              src={MEAL_ART[isViewingLiveDay ? liveStatus.meal : 'lunch']}
-              alt="Featured meal illustration"
+              src={HERO_BOWL_ART}
+              alt="Illustrated hostel meal bowl with rising sun motif"
             />
           </div>
         </div>
@@ -693,10 +711,58 @@ export function MessFoodLive({
         aria-label="Weekly Menu"
       >
         <div className="weekly-header">
-          <h2 className="weekly-title">Weekly Menu</h2>
-          <span className="weekly-cycle-label" style={{ color: 'var(--ink-muted)' }}>
-            14-Day Loop
-          </span>
+          <div>
+            <h2 className="weekly-title">Weekly Menu</h2>
+            <span className="weekly-cycle-label" style={{ color: 'var(--ink-muted)' }}>
+              14&#8209;Day Loop
+            </span>
+          </div>
+          <svg
+            className="weekly-sakura-lantern"
+            viewBox="0 0 110 64"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M4 12 C28 16, 62 14, 108 18"
+              stroke="var(--ink-muted)"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              opacity="0.45"
+            />
+            <line
+              x1="88"
+              y1="16"
+              x2="88"
+              y2="25"
+              stroke="var(--ink-muted)"
+              strokeWidth="1.4"
+              opacity="0.6"
+            />
+            <rect
+              x="76"
+              y="25"
+              width="24"
+              height="28"
+              rx="10"
+              fill="#f39c2b"
+              stroke="var(--burnt-deep)"
+              strokeWidth="1.5"
+            />
+            <path
+              d="M77 34 h22 M77 44 h22"
+              stroke="var(--burnt-deep)"
+              strokeWidth="1"
+              opacity="0.65"
+            />
+            <rect x="82" y="23" width="12" height="3.5" rx="1.5" fill="var(--burnt-deep)" />
+            <rect x="82" y="52" width="12" height="3.5" rx="1.5" fill="var(--burnt-deep)" />
+            <line x1="88" y1="56" x2="88" y2="62" stroke="var(--burnt)" strokeWidth="1.6" />
+            <circle cx="38" cy="14" r="4.5" fill="#e97e6e" opacity="0.82" />
+            <circle cx="48" cy="22" r="3.6" fill="#f39f8f" opacity="0.78" />
+            <circle cx="24" cy="19" r="3.4" fill="#e97e6e" opacity="0.75" />
+            <circle cx="62" cy="12" r="4" fill="#f39f8f" opacity="0.8" />
+          </svg>
         </div>
 
         <div className="week-toggle-pills" role="tablist" aria-label="Cycle week">
@@ -763,7 +829,9 @@ export function MessFoodLive({
               <div
                 className={`highlight-art-wrap ${item.forest ? 'forest' : ''}`}
               >
-                <img src={item.image} alt={item.title} />
+                <div className="highlight-art-disc">
+                  <img src={item.image} alt={item.title} />
+                </div>
               </div>
               <div className="highlight-card-body">
                 <div className="highlight-title">{item.title}</div>

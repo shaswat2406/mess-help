@@ -393,33 +393,37 @@ button {
 
 @media (min-width: 640px) {
   .hero-art-sun {
-    width: 144px;
-    height: 144px;
+    width: 146px;
+    height: 146px;
   }
 }
 
-.sun-disc {
+.hero-kumo-svg {
   position: absolute;
-  inset: 6px;
-  border-radius: 50%;
-  background: var(--burnt);
+  left: -34px;
+  bottom: 10px;
+  width: 72px;
+  height: 36px;
+  color: var(--burnt);
+  pointer-events: none;
 }
 
 .hero-plate-img {
   position: relative;
-  width: 102px;
-  height: 102px;
+  width: 114px;
+  height: 114px;
   border-radius: 50%;
   object-fit: cover;
-  border: 3px solid var(--parchment);
-  box-shadow: var(--shadow-card);
-  background: var(--parchment);
+  object-position: center 44%;
+  border: 2.5px solid var(--burnt);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.35);
+  background: #14110f;
 }
 
 @media (min-width: 640px) {
   .hero-plate-img {
-    width: 124px;
-    height: 124px;
+    width: 140px;
+    height: 140px;
   }
 }
 
@@ -714,37 +718,51 @@ button {
   background: rgba(0, 0, 0, 0.22);
 }
 
-/* Seamless Blended Gouache Dish Illustration */
+/* Seamless 2D Ink-Line Japanese Dish Illustration */
 .meal-art-box {
-  width: 92px;
-  height: 92px;
+  width: 104px;
+  height: 98px;
   display: grid;
   place-items: center;
   flex-shrink: 0;
+  transition: transform 0.16s ease;
 }
 
 @media (min-width: 640px) {
   .meal-art-box {
-    width: 112px;
-    height: 112px;
+    width: 124px;
+    height: 114px;
   }
+}
+
+.meal-card:hover .meal-art-box {
+  transform: scale(1.03);
 }
 
 .meal-art-img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  border-radius: 50%;
-  border: 2px solid rgba(29, 22, 18, 0.14);
-  box-shadow: 0 6px 14px rgba(29, 22, 18, 0.14);
+  object-fit: contain;
+  mix-blend-mode: multiply;
 }
 
-.meal-card.is-active .meal-art-img,
-.meal-card.is-urgent .meal-art-img {
-  mix-blend-mode: normal;
+.meal-card.is-active .meal-art-box,
+.meal-card.is-urgent .meal-art-box {
+  width: 104px;
+  height: 104px;
+  padding: 6px;
   border-radius: 50%;
-  border: 2.5px solid #fff3e3;
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.32);
+  background: #f9ead1;
+  border: 2.5px solid #ffd8b4;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28);
+}
+
+@media (min-width: 640px) {
+  .meal-card.is-active .meal-art-box,
+  .meal-card.is-urgent .meal-art-box {
+    width: 118px;
+    height: 118px;
+  }
 }
 
 /* =========================================================
@@ -755,6 +773,12 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+
+.weekly-sakura-lantern {
+  width: 96px;
+  height: 54px;
+  flex-shrink: 0;
 }
 
 .weekly-title {
@@ -898,12 +922,23 @@ button {
   background: var(--forest);
 }
 
-.highlight-art-wrap img {
+.highlight-art-disc {
   width: 88px;
   height: 88px;
   border-radius: 50%;
-  object-fit: cover;
-  border: 2.5px solid #fff5e8;
+  background: #f9ead1;
+  border: 2px solid #ffe0bd;
+  padding: 5px;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.22);
+}
+
+.highlight-art-disc img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  mix-blend-mode: multiply;
 }
 
 .highlight-card-body {
