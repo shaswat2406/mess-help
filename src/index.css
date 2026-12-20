@@ -1,45 +1,8 @@
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
-:root {
-  /* Light Mode: Warm Cream, Deep Forest Green, Burnt Orange, Charcoal */
-  --canvas: #f7f0e3;
-  --canvas-elevated: #efe4d2;
-  --parchment: #fffaf0;
-  --parchment-2: #f4ead8;
-  --surface-dark: #171412;
-
-  --ink: #1a1512;
-  --ink-soft: #4c433b;
-  --ink-muted: #786c60;
-  --ink-on-dark: #faf3e8;
-
-  --burnt: #c84623;
-  --burnt-deep: #a53416;
-  --burnt-soft: #fae4da;
-
-  --forest: #154734;
-  --forest-soft: #e1efe7;
-  --forest-ink: #123c2c;
-
-  --crimson: #991b1b;
-  --crimson-soft: #fde8e8;
-
-  --border: #dfd2be;
-  --border-strong: #c8b69c;
-
-  --shadow-card: 0 10px 26px -12px rgba(26, 21, 18, 0.16), 0 2px 5px rgba(26, 21, 18, 0.05);
-  --shadow-active: 0 18px 34px -14px rgba(200, 70, 35, 0.42);
-
-  --font-display: 'Fraunces', Georgia, serif;
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-
-  /* Subtle editorial wave-scallop SVG motif */
-  --wave-pattern: url("data:image/svg+xml,%3Csvg width='120' height='60' viewBox='0 0 120 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 60c0-16.57 13.43-30 30-30s30 13.43 30 30M60 60c0-16.57 13.43-30 30-30s30 13.43 30 30M30 30c0-16.57 13.43-30 30-30s30 13.43 30 30' fill='none' stroke='%23c88a4b' stroke-opacity='0.14' stroke-width='1.1'/%3E%3C/svg%3E");
-}
-
+:root,
 [data-theme='dark'] {
-  /* Signature Dark Mode: Espresso Charcoal + Warm Parchment Cards + Burnt Vermilion + Deep Green */
+  /* Signature Dark Mode (Default): Espresso Charcoal + Warm Parchment Cards + Burnt Vermilion + Deep Green */
   --canvas: #14110f;
   --canvas-elevated: #1e1916;
   --parchment: #f7ecda;
@@ -69,7 +32,45 @@
   --shadow-card: 0 14px 32px -14px rgba(0, 0, 0, 0.55);
   --shadow-active: 0 18px 36px -14px rgba(204, 74, 38, 0.48);
 
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
   --wave-pattern: url("data:image/svg+xml,%3Csvg width='120' height='60' viewBox='0 0 120 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 60c0-16.57 13.43-30 30-30s30 13.43 30 30M60 60c0-16.57 13.43-30 30-30s30 13.43 30 30M30 30c0-16.57 13.43-30 30-30s30 13.43 30 30' fill='none' stroke='%23e2a15f' stroke-opacity='0.11' stroke-width='1.1'/%3E%3C/svg%3E");
+}
+
+[data-theme='light'] {
+  /* Optional Light Mode: Warm Cream, Deep Forest Green, Burnt Orange, Charcoal */
+  --canvas: #f7f0e3;
+  --canvas-elevated: #efe4d2;
+  --parchment: #fffaf0;
+  --parchment-2: #f4ead8;
+  --surface-dark: #171412;
+
+  --ink: #1a1512;
+  --ink-soft: #4c433b;
+  --ink-muted: #786c60;
+  --ink-on-dark: #faf3e8;
+
+  --burnt: #c84623;
+  --burnt-deep: #a53416;
+  --burnt-soft: #fae4da;
+
+  --forest: #154734;
+  --forest-soft: #e1efe7;
+  --forest-ink: #123c2c;
+
+  --crimson: #991b1b;
+  --crimson-soft: #fde8e8;
+
+  --border: #dfd2be;
+  --border-strong: #c8b69c;
+
+  --shadow-card: 0 10px 26px -12px rgba(26, 21, 18, 0.16), 0 2px 5px rgba(26, 21, 18, 0.05);
+  --shadow-active: 0 18px 34px -14px rgba(200, 70, 35, 0.42);
+
+  /* Subtle editorial wave-scallop SVG motif */
+  --wave-pattern: url("data:image/svg+xml,%3Csvg width='120' height='60' viewBox='0 0 120 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 60c0-16.57 13.43-30 30-30s30 13.43 30 30M60 60c0-16.57 13.43-30 30-30s30 13.43 30 30M30 30c0-16.57 13.43-30 30-30s30 13.43 30 30' fill='none' stroke='%23c88a4b' stroke-opacity='0.14' stroke-width='1.1'/%3E%3C/svg%3E");
 }
 
 *,
@@ -1249,4 +1250,16 @@ button {
   display: flex;
   flex-direction: column;
   gap: 5px;
+}
+
+.app-footer {
+  width: 100%;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 14px 16px 22px;
+  border-top: 1px solid var(--border);
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-muted);
 }

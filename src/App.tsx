@@ -166,6 +166,10 @@ export default function App() {
         />
       </main>
 
+      <footer className="app-footer">
+        Made with ❤️ and late-night Maggi by Shaswat Sinha
+      </footer>
+
       {/* Mobile Native Bottom Navigation */}
       <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
         <button
