@@ -1,25 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle,
-  Backpack,
   Check,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
-  Clock,
+  Coffee,
   Copy,
   Flame,
-  HeartHandshake,
   Leaf,
+  Moon,
   Search,
-  Sparkles,
-  Star,
   Sun,
-  Utensils,
+  Sunrise,
   X,
 } from 'lucide-react';
+import { type MobileTab } from '../App';
 import {
+  MESS_CYCLE_DAYS,
   MESS_TIMINGS,
   SEASON_BRACKET_LABELS,
   type DayMenu,
@@ -34,7 +30,6 @@ import {
   getCycleIndexForDate,
   getDayMenuByIndex,
   getLiveMealStatus,
-  getMealHighlights,
   getSeasonBracket,
   resolveSeasonalVegetable,
   resolveSnacksBeverage2,
@@ -43,91 +38,81 @@ import {
 interface MessFoodLiveProps {
   weekOffset: 0 | 7;
   seasonOverride: SeasonBracket | 'auto';
-  onSearchBlur: () => void;
-  onOpenInfo: () => void;
+  holidayMode: boolean;
+  searchOpen: boolean;
+  onCloseSearch: () => void;
+  mobileTab: MobileTab;
+  onChangeMobileTab: (tab: MobileTab) => void;
 }
 
 type CuisineFilter = 'all' | 'north' | 'south';
 
-interface SwiggyMenuItem {
-  id: string;
-  name: string;
-  subtitle?: string;
-  description?: string;
-  image: string;
-  pillLabel: string;
-  pillTone?: 'veg' | 'north' | 'sweet';
-  bestseller?: boolean;
-  seasonalKey?: string;
-  allSeasons?: Record<SeasonBracket, string> | null;
-}
-
-interface SwiggyCategory {
-  id: string;
-  title: string;
-  items: SwiggyMenuItem[];
-}
-
-const MEAL_ORDER: MealId[] = ['breakfast', 'lunch', 'snacks', 'dinner'];
-
 const BASE_URL = import.meta.env.BASE_URL;
 
-const SHORT_MEAL_TITLE: Record<MealId, string> = {
+const MEAL_TITLES: Record<MealId, string> = {
   breakfast: 'Breakfast',
   lunch: 'Lunch',
-  snacks: 'Evening Snacks',
+  snacks: 'Snacks',
   dinner: 'Dinner',
 };
 
-const BESTSELLER_KEYWORDS = [
-  'paneer',
-  'biryani',
-  'samosa',
-  'vada',
-  'gulab jamun',
-  'halwa',
-  'chhole',
-  'rajma',
-  'prantha',
-  'pav',
-  'manchurian',
-  'noodles',
-];
+const MEAL_ART: Record<MealId, string> = {
+  breakfast: `${BASE_URL}images/breakfast.jpg`,
+  lunch: `${BASE_URL}images/lunch.jpg`,
+  snacks: `${BASE_URL}images/snacks.jpg`,
+  dinner: `${BASE_URL}images/dinner.jpg`,
+};
 
-function isBestsellerDish(name: string): boolean {
-  const lower = name.toLowerCase();
-  return BESTSELLER_KEYWORDS.some((kw) => lower.includes(kw));
+function formatCompactTiming(display: string): string {
+  const m = display.match(
+    /^0?(\d{1,2}:\d{2})\s*(AM|PM)\s*–\s*0?(\d{1,2}:\d{2})\s*(AM|PM)$/i,
+  );
+  if (!m) return display;
+  const [, t1, p1, t2, p2] = m;
+  const s1 = p1.toLowerCase();
+  const s2 = p2.toLowerCase();
+  return s1 === s2 ? `${t1} – ${t2} ${s2}` : `${t1} ${s1} – ${t2} ${s2}`;
+}
+
+function highlightMatch(text: string, query: string) {
+  const trimmed = query.trim();
+  if (!trimmed) return text;
+  const idx = text.toLowerCase().indexOf(trimmed.toLowerCase());
+  if (idx === -1) return text;
+  return (
+    <>
+      {text.slice(0, idx)}
+      <mark className="search-mark">
+        {text.slice(idx, idx + trimmed.length)}
+      </mark>
+      {text.slice(idx + trimmed.length)}
+    </>
+  );
 }
 
 export function MessFoodLive({
   weekOffset,
   seasonOverride,
-  onSearchBlur,
-  onOpenInfo,
+  holidayMode,
+  searchOpen,
+  onCloseSearch,
+  mobileTab,
+  onChangeMobileTab,
 }: MessFoodLiveProps) {
   const [now, setNow] = useState<Date>(() => new Date());
-  const [manualHolidayMode, setManualHolidayMode] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('unihelp_holiday_mode') === 'true';
-    } catch {
-      return false;
-    }
-  });
   const [cuisineFilter, setCuisineFilter] = useState<CuisineFilter>(() => {
     try {
       const saved = localStorage.getItem('unihelp_cuisine_filter');
-      if (saved === 'north' || saved === 'south' || saved === 'all') return saved;
+      if (saved === 'north' || saved === 'south' || saved === 'all') {
+        return saved;
+      }
     } catch {
       // ignore
     }
     return 'all';
   });
 
-  const [browsedSelection, setBrowsedSelection] = useState<{
-    dayIndex: number;
-    meal: MealId;
-  } | null>(null);
-  const [collapsedCats, setCollapsedCats] = useState<Record<string, boolean>>({});
+  const [browsedDayIndex, setBrowsedDayIndex] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedSeasonalKey, setExpandedSeasonalKey] = useState<string | null>(
     null,
@@ -139,45 +124,162 @@ export function MessFoodLive({
     return () => window.clearInterval(id);
   }, []);
 
-  const liveStatus = useMemo(
-    () => getLiveMealStatus(now, weekOffset, manualHolidayMode),
-    [now, weekOffset, manualHolidayMode],
-  );
+  useEffect(() => {
+    if (browsedDayIndex === null) return;
+    const el = document.getElementById(`date-chip-${browsedDayIndex}`);
+    el?.scrollIntoView({
+      behavior: 'smooth',
+      inline: 'nearest',
+      block: 'nearest',
+    });
+  }, [browsedDayIndex]);
 
-  const selectedDayIndex = browsedSelection
-    ? browsedSelection.dayIndex
-    : liveStatus.targetCycleIndex;
-  const selectedMeal = browsedSelection
-    ? browsedSelection.meal
-    : liveStatus.meal;
+  const liveStatus = useMemo(
+    () => getLiveMealStatus(now, weekOffset, holidayMode),
+    [now, weekOffset, holidayMode],
+  );
 
   const todayCycleIndex = useMemo(
     () => getCycleIndexForDate(now, weekOffset),
     [now, weekOffset],
   );
-  const todayMenu = useMemo(
-    () => getDayMenuByIndex(todayCycleIndex),
-    [todayCycleIndex],
-  );
 
-  const autoSeason = useMemo(() => getSeasonBracket(now), [now]);
-  const activeSeason: SeasonBracket | null =
-    seasonOverride === 'auto' ? autoSeason : seasonOverride;
+  const selectedDayIndex =
+    browsedDayIndex !== null ? browsedDayIndex : liveStatus.targetCycleIndex;
 
   const selectedDay: DayMenu = useMemo(
     () => getDayMenuByIndex(selectedDayIndex),
     [selectedDayIndex],
   );
 
-  const toggleHolidayMode = () => {
-    const next = !manualHolidayMode;
-    setManualHolidayMode(next);
-    try {
-      localStorage.setItem('unihelp_holiday_mode', String(next));
-    } catch {
-      // ignore
-    }
-  };
+  const [weeklyTab, setWeeklyTab] = useState<1 | 2>(() => selectedDay.weekNumber);
+
+  const autoSeason = useMemo(() => getSeasonBracket(now), [now]);
+  const activeSeason: SeasonBracket | null =
+    seasonOverride === 'auto' ? autoSeason : seasonOverride;
+
+  const selectedDayIsHoliday = selectedDay.weekdayIndex === 0 || holidayMode;
+  const selectedDayTimings = selectedDayIsHoliday
+    ? MESS_TIMINGS.holiday
+    : MESS_TIMINGS.working;
+
+  const isViewingLiveDay = selectedDayIndex === liveStatus.targetCycleIndex;
+
+  const selectedDate = useMemo(
+    () => getCalendarDateForCycleIndex(now, todayCycleIndex, selectedDayIndex),
+    [now, todayCycleIndex, selectedDayIndex],
+  );
+
+  const selectedDateFormatted = useMemo(
+    () =>
+      selectedDate.toLocaleDateString('en-IN', {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+      }),
+    [selectedDate],
+  );
+
+  const countdown = useMemo(
+    () => getCountdownParts(liveStatus.secondsRemaining),
+    [liveStatus.secondsRemaining],
+  );
+
+  const isClosingSoon =
+    liveStatus.mode === 'live' && liveStatus.secondsRemaining <= 15 * 60;
+
+  const countdownText =
+    countdown.hours === '00'
+      ? `${countdown.minutes}:${countdown.seconds}`
+      : `${countdown.hours}:${countdown.minutes}:${countdown.seconds}`;
+
+  const upcoming7Days = useMemo(() => {
+    return Array.from({ length: 7 }, (_, offset) => {
+      const idx = (todayCycleIndex + offset) % 14;
+      const day = getDayMenuByIndex(idx);
+      const calDate = getCalendarDateForCycleIndex(now, todayCycleIndex, idx);
+      return {
+        day,
+        offset,
+        weekdayShort: calDate.toLocaleDateString('en-IN', { weekday: 'short' }),
+        dateNum: calDate.getDate(),
+      };
+    });
+  }, [now, todayCycleIndex]);
+
+  const weeklyListDays = useMemo(() => {
+    return MESS_CYCLE_DAYS.filter((d) => d.weekNumber === weeklyTab).map(
+      (day) => {
+        const calDate = getCalendarDateForCycleIndex(
+          now,
+          todayCycleIndex,
+          day.index,
+        );
+        return {
+          day,
+          isToday: day.index === todayCycleIndex,
+          formatted: calDate.toLocaleDateString('en-IN', {
+            weekday: 'short',
+            day: 'numeric',
+            month: 'short',
+          }),
+        };
+      },
+    );
+  }, [weeklyTab, now, todayCycleIndex]);
+
+  const weekHighlights = useMemo(() => {
+    const days = MESS_CYCLE_DAYS.filter((d) => d.weekNumber === weeklyTab);
+    const biryaniDay =
+      days.find((d) =>
+        `${d.dinner.south.stapleCarbs} ${d.dinner.north.stapleCarbs}`
+          .toLowerCase()
+          .includes('biryani'),
+      ) ?? days[2];
+    const remainingDays = days.filter((d) => d.index !== biryaniDay.index);
+    const paneerDay =
+      remainingDays.find((d) =>
+        `${d.dinner.north.mainVeg} ${d.lunch.north.mainVeg}`
+          .toLowerCase()
+          .includes('paneer'),
+      ) ?? remainingDays[remainingDays.length - 1] ?? days[6];
+
+    const pDate = getCalendarDateForCycleIndex(
+      now,
+      todayCycleIndex,
+      paneerDay.index,
+    ).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+    const bDate = getCalendarDateForCycleIndex(
+      now,
+      todayCycleIndex,
+      biryaniDay.index,
+    ).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+
+    return [
+      {
+        title: `Special Dinner · ${biryaniDay.dinner.dessert}`,
+        sub: bDate,
+        dayIndex: biryaniDay.index,
+        image: MEAL_ART.dinner,
+        forest: false,
+      },
+      {
+        title:
+          paneerDay.index === 6
+            ? 'Matar Paneer Special'
+            : `${paneerDay.dinner.north.mainVeg.split('/')[0].trim()}`,
+        sub: pDate,
+        dayIndex: paneerDay.index,
+        image: MEAL_ART.lunch,
+        forest: true,
+      },
+    ];
+  }, [weeklyTab, now, todayCycleIndex]);
+
+  const searchMatches = useMemo(
+    () => findUpcomingMatches(searchQuery, now, todayCycleIndex, activeSeason),
+    [searchQuery, now, todayCycleIndex, activeSeason],
+  );
 
   const handleCuisineChange = (val: CuisineFilter) => {
     setCuisineFilter(val);
@@ -189,89 +291,18 @@ export function MessFoodLive({
   };
 
   const handleSelectDay = (index: number) => {
-    const normalized = ((index % 14) + 14) % 14;
-    setBrowsedSelection({ dayIndex: normalized, meal: selectedMeal });
+    const norm = ((index % 14) + 14) % 14;
+    setBrowsedDayIndex(norm);
   };
 
-  const handleSelectMeal = (dayIndex: number, meal: MealId) => {
-    setBrowsedSelection({ dayIndex, meal });
-  };
-
-  const handleBackToLive = () => {
-    setBrowsedSelection(null);
-  };
-
-  const toggleCategory = (catId: string) => {
-    setCollapsedCats((prev) => ({ ...prev, [catId]: !prev[catId] }));
-  };
-
-  const selectedDayIsHoliday =
-    selectedDay.weekdayIndex === 0 || manualHolidayMode;
-  const selectedDayTimings = selectedDayIsHoliday
-    ? MESS_TIMINGS.holiday
-    : MESS_TIMINGS.working;
-  const selectedSlot = selectedDayTimings.find((t) => t.meal === selectedMeal)!;
-
-  const isViewingLiveTarget =
-    selectedDayIndex === liveStatus.targetCycleIndex &&
-    selectedMeal === liveStatus.meal;
-
-  const countdown = useMemo(
-    () => getCountdownParts(liveStatus.secondsRemaining),
-    [liveStatus.secondsRemaining],
-  );
-
-  const isClosingSoon =
-    liveStatus.mode === 'live' && liveStatus.secondsRemaining <= 15 * 60;
-
-  const upcoming7Days = useMemo(() => {
-    return Array.from({ length: 7 }, (_, offset) => {
-      const idx = (todayCycleIndex + offset) % 14;
-      const day = getDayMenuByIndex(idx);
-      const calDate = getCalendarDateForCycleIndex(now, todayCycleIndex, idx);
-      return {
-        day,
-        offset,
-        dateChip: calDate.toLocaleDateString('en-IN', {
-          day: 'numeric',
-          month: 'short',
-        }),
-      };
-    });
-  }, [now, todayCycleIndex]);
-
-  const searchMatches = useMemo(
-    () => findUpcomingMatches(searchQuery, now, todayCycleIndex, activeSeason),
-    [searchQuery, now, todayCycleIndex, activeSeason],
-  );
-
-  // Quick highlight deal card for Tonight's Dinner or Tomorrow's Breakfast
-  const quickDeal = useMemo(() => {
-    if (liveStatus.meal === 'dinner' && liveStatus.dayOffset === 0) {
-      const tomIdx = (todayCycleIndex + 1) % 14;
-      const tomDay = getDayMenuByIndex(tomIdx);
-      return {
-        title: `Tomorrow's Breakfast (${tomDay.label})`,
-        sub: getMealHighlights(tomDay, 'breakfast', activeSeason).join(' • '),
-        dayIndex: tomIdx,
-        meal: 'breakfast' as MealId,
-      };
-    }
-    return {
-      title: `Tonight's Dinner (${todayMenu.label})`,
-      sub: getMealHighlights(todayMenu, 'dinner', activeSeason).join(' • '),
-      dayIndex: todayCycleIndex,
-      meal: 'dinner' as MealId,
-    };
-  }, [liveStatus.meal, liveStatus.dayOffset, todayCycleIndex, todayMenu, activeSeason]);
-
-  const handleCopyMenu = async () => {
+  const handleShareDay = async () => {
+    const slot = selectedDayTimings.find((t) => t.meal === liveStatus.meal)!;
     const text = formatMealForShare(
       selectedDay,
-      selectedMeal,
+      liveStatus.meal,
       now,
       activeSeason,
-      selectedSlot.display,
+      slot.display,
     );
     try {
       await navigator.clipboard.writeText(text);
@@ -282,843 +313,464 @@ export function MessFoodLive({
     }
   };
 
-  // Build authentic Swiggy Menu Categories for the selected Day & Meal
-  const menuCategories = useMemo<SwiggyCategory[]>(() => {
-    if (selectedMeal === 'breakfast') {
+  const renderPeriodIcon = (mealId: MealId) => {
+    if (mealId === 'breakfast') return <Sunrise size={19} />;
+    if (mealId === 'lunch') return <Sun size={19} />;
+    if (mealId === 'snacks') return <Coffee size={19} />;
+    return <Moon size={19} />;
+  };
+
+  const renderSeasonalLine = (
+    meal: 'lunch' | 'dinner',
+    cuisine: 'north' | 'south',
+    rawValue: string,
+  ) => {
+    const resolved = resolveSeasonalVegetable(
+      selectedDay.id,
+      meal,
+      cuisine,
+      rawValue,
+      activeSeason,
+    );
+    if (!resolved.isSeasonal) return <span>{resolved.displayValue}</span>;
+
+    const key = `${selectedDay.id}:${meal}:${cuisine}`;
+    const isOpen = expandedSeasonalKey === key;
+
+    return (
+      <span>
+        {resolved.displayValue}
+        <button
+          type="button"
+          className="meal-seasonal-link"
+          onClick={() => setExpandedSeasonalKey(isOpen ? null : key)}
+        >
+          <Leaf size={11} />
+          Seasonal
+        </button>
+        {isOpen && resolved.allSeasons && (
+          <div className="seasonal-drawer-inline">
+            {(['aug-oct', 'nov-feb', 'mar-may'] as SeasonBracket[]).map((b) => (
+              <div
+                key={b}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  fontWeight: b === activeSeason ? 700 : 500,
+                }}
+              >
+                <span>{SEASON_BRACKET_LABELS[b]}</span>
+                <span>{resolved.allSeasons?.[b]}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </span>
+    );
+  };
+
+  const renderMealItems = (mealId: MealId) => {
+    if (mealId === 'breakfast') {
       const bf = selectedDay.breakfast;
-      const cats: SwiggyCategory[] = [];
-
-      if (cuisineFilter !== 'south') {
-        cats.push({
-          id: 'bf-north',
-          title: 'North & Combo Specials',
-          items: [
-            {
-              id: 'bf-1',
-              name: bf.item1North,
-              subtitle: `Served with ${bf.item1Accompaniment}`,
-              description: 'Freshly prepared North Indian breakfast staple.',
-              image: `${BASE_URL}images/north_breakfast.jpg`,
-              pillLabel: 'North',
-              pillTone: 'north',
-              bestseller: isBestsellerDish(bf.item1North),
-            },
-            {
-              id: 'bf-2',
-              name: bf.item2,
-              subtitle: bf.item2Accompaniment
-                ? `with ${bf.item2Accompaniment}`
-                : 'Served hot',
-              description: 'Breakfast combo counter item.',
-              image: `${BASE_URL}images/breakfast.jpg`,
-              pillLabel: 'Combo',
-              pillTone: 'north',
-              bestseller: isBestsellerDish(bf.item2),
-            },
-          ],
-        });
-      }
-
-      if (cuisineFilter !== 'north') {
-        cats.push({
-          id: 'bf-south',
-          title: 'South Indian Special',
-          items: [
-            {
-              id: 'bf-3',
-              name: bf.item3South,
-              subtitle: `Served with ${bf.item3Accompaniment}`,
-              description: 'Authentic South Indian morning special.',
-              image: `${BASE_URL}images/south_breakfast.jpg`,
-              pillLabel: 'South',
-              pillTone: 'veg',
-              bestseller: isBestsellerDish(bf.item3South),
-            },
-          ],
-        });
-      }
-
-      const healthyItems: SwiggyMenuItem[] = [
-        {
-          id: 'bf-bread',
-          name: `${bf.bread} with ${bf.jam}`,
-          subtitle: bf.butter ? `Includes Butter (${bf.butter})` : 'Fresh bread counter',
-          image: `${BASE_URL}images/healthy_sides.jpg`,
-          pillLabel: 'Bread',
-          pillTone: 'veg',
-        },
-        {
-          id: 'bf-bev',
-          name: bf.hotBeverages.join(' • '),
-          subtitle: 'Morning hot beverages',
-          image: `${BASE_URL}images/breakfast.jpg`,
-          pillLabel: 'Hot',
-          pillTone: 'north',
-        },
-      ];
-
-      if (bf.healthyOption) {
-        healthyItems.unshift({
-          id: 'bf-healthy',
-          name: bf.healthyOption,
-          subtitle: 'Healthy Option (Item 4)',
-          image: `${BASE_URL}images/healthy_sides.jpg`,
-          pillLabel: 'Healthy',
-          pillTone: 'veg',
-        });
-      }
-
-      if (bf.fruits) {
-        healthyItems.push({
-          id: 'bf-fruit',
-          name: bf.fruits,
-          subtitle: 'Fresh Morning Fruit',
-          image: `${BASE_URL}images/healthy_sides.jpg`,
-          pillLabel: 'Fruit',
-          pillTone: 'veg',
-          bestseller: true,
-        });
-      }
-
-      cats.push({
-        id: 'bf-sides',
-        title: 'Healthy, Bread & Beverages',
-        items: healthyItems,
-      });
-
-      return cats;
+      return (
+        <div className="meal-items-block">
+          {cuisineFilter !== 'south' && (
+            <div className="meal-dish-line">
+              {bf.item1North} ({bf.item1Accompaniment}) · {bf.item2}
+            </div>
+          )}
+          {cuisineFilter !== 'north' && (
+            <div className="meal-dish-line">
+              {bf.item3South} ({bf.item3Accompaniment})
+              {bf.healthyOption ? ` · ${bf.healthyOption}` : ''}
+            </div>
+          )}
+          <div className="meal-dish-sub">
+            {bf.bread}, {bf.jam}
+            {bf.butter ? ', Butter' : ''} · {bf.hotBeverages.join(', ')}
+            {bf.fruits ? ` · ${bf.fruits}` : ''}
+          </div>
+        </div>
+      );
     }
 
-    if (selectedMeal === 'snacks') {
+    if (mealId === 'snacks') {
       const sn = selectedDay.snacks;
       const bev2 = resolveSnacksBeverage2(sn.beverage2, now);
-      return [
-        {
-          id: 'sn-main',
-          title: 'Evening Snacks',
-          items: [
-            {
-              id: 'sn-1',
-              name: sn.snack,
-              subtitle: sn.accompaniment
-                ? `Served with ${sn.accompaniment}`
-                : 'Served hot at snack counter',
-              image: `${BASE_URL}images/snacks.jpg`,
-              pillLabel: 'Snack',
-              pillTone: 'north',
-              bestseller: isBestsellerDish(sn.snack),
-            },
-          ],
-        },
-        {
-          id: 'sn-bev',
-          title: 'Tea & Beverages',
-          items: [
-            {
-              id: 'sn-2',
-              name: `${sn.beverage1} & ${bev2.served}`,
-              subtitle:
-                bev2.isCoffeeOverride && bev2.summerDrink
-                  ? `Oct–Mar rule: Coffee served instead of ${bev2.summerDrink} (Apr–Sep)`
-                  : 'Evening tea & beverage counter',
-              image: `${BASE_URL}images/breakfast.jpg`,
-              pillLabel: 'Hot',
-              pillTone: 'north',
-            },
-          ],
-        },
-      ];
-    }
-
-    const isLunch = selectedMeal === 'lunch';
-    const mealData = isLunch ? selectedDay.lunch : selectedDay.dinner;
-    const cats: SwiggyCategory[] = [];
-
-    if (cuisineFilter !== 'south') {
-      const northVeg = resolveSeasonalVegetable(
-        selectedDay.id,
-        isLunch ? 'lunch' : 'dinner',
-        'north',
-        mealData.north.mainVeg,
-        activeSeason,
-      );
-      cats.push({
-        id: 'main-north',
-        title: 'North Indian Special',
-        items: [
-          {
-            id: 'n-dal',
-            name: mealData.north.lentils,
-            subtitle: 'North Indian Lentils / Gravy',
-            image: `${BASE_URL}images/${isLunch ? 'lunch' : 'dinner'}.jpg`,
-            pillLabel: 'Dal',
-            pillTone: 'north',
-            bestseller: isBestsellerDish(mealData.north.lentils),
-          },
-          {
-            id: 'n-veg',
-            name: northVeg.displayValue,
-            subtitle: 'Main Vegetable Curry',
-            image: `${BASE_URL}images/${isLunch ? 'lunch' : 'dinner'}.jpg`,
-            pillLabel: northVeg.isSeasonal ? 'Seasonal' : 'North',
-            pillTone: 'north',
-            bestseller: isBestsellerDish(northVeg.displayValue),
-            seasonalKey: northVeg.isSeasonal
-              ? `${selectedDay.id}:${isLunch ? 'lunch' : 'dinner'}:north`
-              : undefined,
-            allSeasons: northVeg.allSeasons,
-          },
-          {
-            id: 'n-rice',
-            name: mealData.north.stapleCarbs,
-            subtitle: 'North Indian Rice / Pulao',
-            image: `${BASE_URL}images/${isLunch ? 'lunch' : 'dinner'}.jpg`,
-            pillLabel: 'Rice',
-            pillTone: 'north',
-            bestseller: isBestsellerDish(mealData.north.stapleCarbs),
-          },
-        ],
-      });
-    }
-
-    if (cuisineFilter !== 'north') {
-      const southVeg = resolveSeasonalVegetable(
-        selectedDay.id,
-        isLunch ? 'lunch' : 'dinner',
-        'south',
-        mealData.south.mainVeg,
-        activeSeason,
-      );
-      cats.push({
-        id: 'main-south',
-        title: 'South Indian Special',
-        items: [
-          {
-            id: 's-dal',
-            name: mealData.south.lentils,
-            subtitle: 'Sambhar / Rasam / Pappu',
-            image: `${BASE_URL}images/south_breakfast.jpg`,
-            pillLabel: 'South',
-            pillTone: 'veg',
-          },
-          {
-            id: 's-veg',
-            name: southVeg.displayValue,
-            subtitle: 'South Indian Main Vegetable',
-            image: `${BASE_URL}images/south_breakfast.jpg`,
-            pillLabel: southVeg.isSeasonal ? 'Seasonal' : 'South',
-            pillTone: 'veg',
-            seasonalKey: southVeg.isSeasonal
-              ? `${selectedDay.id}:${isLunch ? 'lunch' : 'dinner'}:south`
-              : undefined,
-            allSeasons: southVeg.allSeasons,
-          },
-          {
-            id: 's-rice',
-            name: mealData.south.stapleCarbs,
-            subtitle: 'South Indian Rice / Biryani',
-            image: `${BASE_URL}images/${isLunch ? 'lunch' : 'dinner'}.jpg`,
-            pillLabel: 'Rice',
-            pillTone: 'veg',
-            bestseller: isBestsellerDish(mealData.south.stapleCarbs),
-          },
-        ],
-      });
-    }
-
-    const sideItems: SwiggyMenuItem[] = [
-      {
-        id: 'side-bread',
-        name: mealData.breads,
-        subtitle: `Served with ${mealData.accompaniment}`,
-        image: `${BASE_URL}images/healthy_sides.jpg`,
-        pillLabel: 'Breads',
-        pillTone: 'veg',
-      },
-    ];
-
-    if (isLunch) {
-      sideItems.push({
-        id: 'side-raita',
-        name: selectedDay.lunch.curdOrRaita,
-        subtitle: 'Fresh Curd / Raita Counter',
-        image: `${BASE_URL}images/healthy_sides.jpg`,
-        pillLabel: 'Curd',
-        pillTone: 'veg',
-      });
-    } else {
-      sideItems.push({
-        id: 'side-dessert',
-        name: selectedDay.dinner.dessert,
-        subtitle: 'Tonight’s Sweet Dish',
-        image: `${BASE_URL}images/dinner.jpg`,
-        pillLabel: 'Sweet',
-        pillTone: 'sweet',
-        bestseller: true,
-      });
-    }
-
-    cats.push({
-      id: 'main-sides',
-      title: isLunch ? 'Breads, Raita & Sides' : 'Breads, Salad & Dessert',
-      items: sideItems,
-    });
-
-    return cats;
-  }, [selectedMeal, selectedDay, cuisineFilter, now, activeSeason]);
-
-  return (
-    <div className="swiggy-layout">
-      {/* LEFT MAIN SWIGGY MENU COLUMN */}
-      <div className="menu-column">
-        {/* Swiggy Restaurant Header Card */}
-        <section className="restaurant-header-wrap" aria-label="Mess Live Status">
-          <div className="restaurant-title-bar">
-            <h2 className="restaurant-name">
-              {isViewingLiveTarget
-                ? `Boys Hostel Mess — ${SHORT_MEAL_TITLE[selectedMeal]}`
-                : `${selectedDay.label} — ${SHORT_MEAL_TITLE[selectedMeal]}`}
-            </h2>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              {!isViewingLiveTarget && (
-                <button
-                  type="button"
-                  className="small-btn active"
-                  onClick={handleBackToLive}
-                >
-                  Back to Live
-                </button>
-              )}
-              <button
-                type="button"
-                className="small-btn"
-                onClick={handleCopyMenu}
-              >
-                {copiedFlag ? <Check size={13} /> : <Copy size={13} />}
-                {copiedFlag ? 'Copied!' : 'Share Menu'}
-              </button>
-            </div>
+      return (
+        <div className="meal-items-block">
+          <div className="meal-dish-line">
+            {sn.snack}
+            {sn.accompaniment ? ` (${sn.accompaniment})` : ''} · {sn.beverage1},{' '}
+            {bev2.served}
           </div>
-
-          <div
-            className={`restaurant-card ${
-              isClosingSoon
-                ? 'is-urgent'
-                : liveStatus.mode === 'live'
-                  ? 'is-live'
-                  : ''
-            }`}
-          >
-            <div className="restaurant-top-row">
-              <div className="rating-status-row">
-                <div className="status-line">
-                  <span
-                    className={`swiggy-rating-pill ${
-                      isClosingSoon
-                        ? 'urgent'
-                        : liveStatus.mode === 'live'
-                          ? 'live'
-                          : ''
-                    }`}
-                  >
-                    {isClosingSoon ? (
-                      <>
-                        <AlertTriangle size={12} />
-                        Closing Soon
-                      </>
-                    ) : liveStatus.mode === 'live' ? (
-                      '● Live Now'
-                    ) : (
-                      <>
-                        <Clock size={12} />
-                        Up Next
-                      </>
-                    )}
-                  </span>
-                  <span>
-                    {SHORT_MEAL_TITLE[liveStatus.meal]} • {liveStatus.targetDay.label}
-                  </span>
-                </div>
-                <div className="restaurant-sub">
-                  {liveStatus.slot.display} •{' '}
-                  {isClosingSoon
-                    ? 'Ends strictly soon — rush to the mess hall!'
-                    : liveStatus.mode === 'live'
-                      ? 'Serving right now in Boys Hostel Mess'
-                      : 'Next meal window opening soon'}
-                </div>
-              </div>
-
-              {/* Segmented Countdown */}
-              <div className="flip-timer-group" aria-label="Meal countdown timer">
-                <div className="flip-unit">
-                  <span className="flip-digits">{countdown.hours}</span>
-                  <span className="flip-label">hrs</span>
-                </div>
-                <span className="flip-colon">:</span>
-                <div className="flip-unit">
-                  <span className="flip-digits">{countdown.minutes}</span>
-                  <span className="flip-label">min</span>
-                </div>
-                <span className="flip-colon">:</span>
-                <div className="flip-unit">
-                  <span className="flip-digits">{countdown.seconds}</span>
-                  <span className="flip-label">sec</span>
-                </div>
-              </div>
+          {bev2.isCoffeeOverride && bev2.summerDrink && (
+            <div className="meal-dish-sub">
+              Oct–Mar Coffee served instead of {bev2.summerDrink}
             </div>
-
-            {liveStatus.mode === 'live' && (
-              <div className="progress-bar-thin" aria-hidden="true">
-                <div
-                  className="progress-bar-fill"
-                  style={{ width: `${liveStatus.progressPct}%` }}
-                />
-              </div>
-            )}
-
-            {/* Swiggy Deals-Style Quick Peek Strip */}
-            <div className="deals-strip">
-              <button
-                type="button"
-                className="deal-pill-card"
-                onClick={() => handleSelectMeal(quickDeal.dayIndex, quickDeal.meal)}
-              >
-                <span className="deal-icon">
-                  <Sparkles size={15} />
-                </span>
-                <div style={{ minWidth: 0 }}>
-                  <div className="deal-title">{quickDeal.title}</div>
-                  <div className="deal-sub">{quickDeal.sub}</div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                className="deal-pill-card"
-                onClick={onOpenInfo}
-              >
-                <span className="deal-icon">
-                  <Utensils size={15} />
-                </span>
-                <div style={{ minWidth: 0 }}>
-                  <div className="deal-title">
-                    Cycle Loop: Sat 2 → Sun 1
-                  </div>
-                  <div className="deal-sub">
-                    Today is {todayMenu.label} (Day {todayMenu.index + 1}/14)
-                  </div>
-                </div>
-              </button>
-            </div>
-          </div>
-        </section>
-
-        {/* Always-Visible 7-Day Upcoming Strip */}
-        <div className="day-strip-box">
-          <div className="day-strip-header">
-            <span className="section-kicker">
-              Next 7 Days • {selectedDay.label} ({selectedSlot.display})
-            </span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <button
-                type="button"
-                className="small-btn"
-                onClick={() => handleSelectDay(selectedDayIndex - 1)}
-              >
-                <ChevronLeft size={13} />
-                Prev
-              </button>
-              <button
-                type="button"
-                className="small-btn"
-                onClick={() => handleSelectDay(selectedDayIndex + 1)}
-              >
-                Next
-                <ChevronRight size={13} />
-              </button>
-              {!isViewingLiveTarget && (
-                <button
-                  type="button"
-                  className="small-btn active"
-                  onClick={handleBackToLive}
-                >
-                  Live
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="day-strip-row">
-            {upcoming7Days.map(({ day, offset, dateChip }) => {
-              const isSelected = day.index === selectedDayIndex;
-              const isToday = offset === 0;
-              return (
-                <button
-                  key={`${day.id}-${offset}`}
-                  type="button"
-                  className={`day-pill ${isSelected ? 'active' : ''}`}
-                  onClick={() => handleSelectDay(day.index)}
-                >
-                  <span className="day-pill-name">{day.shortLabel}</span>
-                  <span className="day-pill-date">{dateChip}</span>
-                  {isToday && <span className="day-pill-today">Today</span>}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Swiggy Search Bar */}
-        <div className="swiggy-search-bar">
-          <input
-            id="swiggy-dish-search"
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            onBlur={onSearchBlur}
-            placeholder="Search for dishes (e.g. Paneer, Biryani, Samosa, Gulab Jamun)..."
-          />
-          {searchQuery ? (
-            <button
-              type="button"
-              onClick={() => setSearchQuery('')}
-              aria-label="Clear search"
-            >
-              <X size={17} color="var(--text-muted)" />
-            </button>
-          ) : (
-            <Search size={18} color="var(--text-muted)" />
           )}
         </div>
+      );
+    }
 
-        {searchQuery.trim().length >= 2 && (
-          <div className="search-results-panel">
-            {searchMatches.length === 0 ? (
-              <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-                No dishes found matching &ldquo;{searchQuery}&rdquo;.
+    const isLunch = mealId === 'lunch';
+    const data = isLunch ? selectedDay.lunch : selectedDay.dinner;
+
+    return (
+      <div className="meal-items-block">
+        {cuisineFilter !== 'south' && (
+          <div className="meal-dish-line">
+            North: {data.north.lentils} ·{' '}
+            {renderSeasonalLine(
+              isLunch ? 'lunch' : 'dinner',
+              'north',
+              data.north.mainVeg,
+            )}{' '}
+            · {data.north.stapleCarbs}
+          </div>
+        )}
+        {cuisineFilter !== 'north' && (
+          <div className="meal-dish-line">
+            South: {data.south.lentils} ·{' '}
+            {renderSeasonalLine(
+              isLunch ? 'lunch' : 'dinner',
+              'south',
+              data.south.mainVeg,
+            )}{' '}
+            · {data.south.stapleCarbs}
+          </div>
+        )}
+        <div className="meal-dish-sub">
+          {data.breads}
+          {isLunch ? `, ${selectedDay.lunch.curdOrRaita}` : ''} ·{' '}
+          {data.accompaniment}
+          {!isLunch ? ` · Dessert: ${selectedDay.dinner.dessert}` : ''}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="dual-stage">
+      {/* LEFT / TODAY'S MENU PANE */}
+      <section
+        className={`today-pane ${mobileTab !== 'today' ? 'pane-hidden-mobile' : ''}`}
+        aria-label="Today's Menu"
+      >
+        {/* Inline Search Drawer */}
+        {searchOpen && (
+          <div className="search-drawer-card">
+            <div className="search-input-bar">
+              <Search size={17} color="#6b5b4e" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search any dish across 14 days (Paneer, Biryani, Samosa)..."
+                autoFocus
+              />
+              <button
+                type="button"
+                onClick={() => (searchQuery ? setSearchQuery('') : onCloseSearch())}
+                aria-label={searchQuery ? 'Clear search' : 'Close search'}
+                style={{ color: '#4e4237' }}
+              >
+                <X size={17} />
+              </button>
+            </div>
+
+            {searchQuery.trim().length >= 2 && (
+              <div className="search-results-grid">
+                {searchMatches.length === 0 ? (
+                  <div style={{ fontSize: '0.84rem', color: '#6b5b4e' }}>
+                    No dishes found matching &ldquo;{searchQuery}&rdquo;.
+                  </div>
+                ) : (
+                  searchMatches.slice(0, 8).map((hit, idx) => (
+                    <button
+                      key={`${hit.dayIndex}-${hit.meal}-${idx}`}
+                      type="button"
+                      className="search-hit-card"
+                      onClick={() => {
+                        handleSelectDay(hit.dayIndex);
+                        setSearchQuery('');
+                        onCloseSearch();
+                      }}
+                    >
+                      <span style={{ fontWeight: 700, color: '#1d1612' }}>
+                        {highlightMatch(hit.matchedText, searchQuery)}
+                      </span>
+                      <span
+                        style={{
+                          fontSize: '0.73rem',
+                          color: '#6b5b4e',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {hit.dayLabel} · {hit.mealLabel}
+                      </span>
+                    </button>
+                  ))
+                )}
               </div>
-            ) : (
-              searchMatches.slice(0, 8).map((hit, idx) => (
-                <button
-                  key={`${hit.dayIndex}-${hit.meal}-${idx}`}
-                  type="button"
-                  className="search-hit"
-                  onClick={() => {
-                    handleSelectMeal(hit.dayIndex, hit.meal);
-                    setSearchQuery('');
-                  }}
-                >
-                  <span>
-                    <strong>{hit.matchedText}</strong>
-                    <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                      {hit.dayLabel} • {hit.mealLabel} ({hit.dateLabel})
-                    </div>
-                  </span>
-                  <span className="pill accent">
-                    {hit.daysAway === 0
-                      ? 'Today'
-                      : hit.daysAway === 1
-                        ? 'Tomorrow'
-                        : `In ${hit.daysAway}d`}
-                  </span>
-                </button>
-              ))
             )}
           </div>
         )}
 
-        {/* Swiggy Meal Selector + Veg / Cuisine Filter Chips */}
-        <div className="menu-filter-strip">
-          <div className="meal-pills-row" role="tablist" aria-label="Meals">
-            {MEAL_ORDER.map((mealId) => {
-              const isSelected = selectedMeal === mealId;
-              const isLive =
-                liveStatus.mode === 'live' &&
-                selectedDayIndex === liveStatus.targetCycleIndex &&
-                liveStatus.meal === mealId;
+        {/* Illustrated Hero Header */}
+        <div className="hero-header-card">
+          <div className="hero-left">
+            <h2 className="hero-heading">
+              {isViewingLiveDay ? "Today's Menu" : selectedDay.label}
+            </h2>
+            <div className="hero-date-line">
+              {selectedDateFormatted} · {selectedDay.label}
+            </div>
+
+            <div className="hero-controls-row">
+              <div
+                className="filter-seg"
+                role="group"
+                aria-label="Cuisine filter"
+              >
+                {(['all', 'north', 'south'] as CuisineFilter[]).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    className={`filter-seg-btn ${cuisineFilter === mode ? 'active' : ''}`}
+                    onClick={() => handleCuisineChange(mode)}
+                  >
+                    {mode === 'all' ? 'All' : mode === 'north' ? 'North' : 'South'}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                className="hostel-pill copy-pill"
+                onClick={handleShareDay}
+              >
+                {copiedFlag ? <Check size={13} /> : <Copy size={13} />}
+                <span>{copiedFlag ? 'Copied' : 'Copy'}</span>
+              </button>
+
+              {!isViewingLiveDay && (
+                <button
+                  type="button"
+                  className="hostel-pill"
+                  style={{
+                    background: 'var(--burnt)',
+                    color: '#ffffff',
+                    borderColor: 'var(--burnt)',
+                  }}
+                  onClick={() => setBrowsedDayIndex(null)}
+                >
+                  Back to Today
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="hero-art-sun">
+            <div className="sun-disc" aria-hidden="true" />
+            <img
+              className="hero-plate-img"
+              src={MEAL_ART[isViewingLiveDay ? liveStatus.meal : 'lunch']}
+              alt="Featured meal illustration"
+            />
+          </div>
+        </div>
+
+        {/* 7-Day Parchment Date Strip */}
+        <div className="day-strip-wrap">
+          <button
+            type="button"
+            className="date-step-btn"
+            onClick={() => handleSelectDay(selectedDayIndex - 1)}
+            aria-label="Previous day"
+          >
+            <ChevronLeft size={18} />
+          </button>
+
+          <div className="day-strip-scroll" role="tablist" aria-label="Next 7 days">
+            {upcoming7Days.map(({ day, offset, weekdayShort, dateNum }) => {
+              const isSelected = day.index === selectedDayIndex;
               return (
                 <button
-                  key={mealId}
+                  key={`${day.id}-${offset}`}
+                  id={`date-chip-${day.index}`}
                   type="button"
                   role="tab"
                   aria-selected={isSelected}
-                  className={`meal-chip ${isSelected ? 'active' : ''}`}
-                  onClick={() => handleSelectMeal(selectedDayIndex, mealId)}
+                  className={`date-chip ${isSelected ? 'selected' : ''}`}
+                  onClick={() => handleSelectDay(day.index)}
                 >
-                  {isLive && <span className="chip-live-dot" />}
-                  {SHORT_MEAL_TITLE[mealId]}
+                  <span className="date-chip-day">{weekdayShort}</span>
+                  <span className="date-chip-num">{dateNum}</span>
                 </button>
               );
             })}
           </div>
 
-          <div className="cuisine-chips-row">
-            <span className="veg-badge-box">
-              <span className="veg-square" />
-              Pure Veg
-            </span>
-
-            {selectedMeal !== 'snacks' &&
-              (['all', 'north', 'south'] as CuisineFilter[]).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  className={`filter-chip ${cuisineFilter === mode ? 'active' : ''}`}
-                  onClick={() => handleCuisineChange(mode)}
-                >
-                  {mode === 'all' ? 'All' : mode === 'north' ? 'North' : 'South'}
-                </button>
-              ))}
-          </div>
+          <button
+            type="button"
+            className="date-step-btn"
+            onClick={() => handleSelectDay(selectedDayIndex + 1)}
+            aria-label="Next day"
+          >
+            <ChevronRight size={18} />
+          </button>
         </div>
 
-        {/* SIGNATURE SWIGGY MENU ACCORDION LIST */}
-        <div className="swiggy-menu-sections">
-          {menuCategories.map((cat, idx) => {
-            const isCollapsed = Boolean(collapsedCats[cat.id]);
+        {/* 4 Meal Cards (Breakfast, Lunch, Snacks, Dinner) */}
+        <div className="meal-cards-stack">
+          {selectedDayTimings.map((slot) => {
+            const isTargetMeal =
+              isViewingLiveDay && liveStatus.meal === slot.meal;
+            const isLiveCard = isTargetMeal && liveStatus.mode === 'live';
+            const isNextCard =
+              isTargetMeal &&
+              liveStatus.mode === 'upcoming' &&
+              liveStatus.dayOffset === 0;
+            const isUrgentCard = isLiveCard && isClosingSoon;
+
             return (
-              <div key={cat.id}>
-                {idx > 0 && <div className="swiggy-section-divider" />}
-                <div className="swiggy-category-block">
-                  <button
-                    type="button"
-                    className="swiggy-accordion-head"
-                    onClick={() => toggleCategory(cat.id)}
-                    aria-expanded={!isCollapsed}
-                  >
-                    <h3 className="swiggy-category-title">
-                      {cat.title} ({cat.items.length})
-                    </h3>
-                    {isCollapsed ? (
-                      <ChevronDown size={20} color="var(--text-muted)" />
-                    ) : (
-                      <ChevronUp size={20} color="var(--text-muted)" />
-                    )}
-                  </button>
+              <article
+                key={slot.meal}
+                className={`meal-card period-${slot.meal} ${
+                  isUrgentCard
+                    ? 'is-urgent'
+                    : isLiveCard || isNextCard
+                      ? 'is-active'
+                      : ''
+                }`}
+              >
+                <div className="meal-period-icon" aria-hidden="true">
+                  {renderPeriodIcon(slot.meal)}
+                </div>
 
-                  {!isCollapsed && (
-                    <div className="swiggy-items-list">
-                      {cat.items.map((item) => (
-                        <div key={item.id} className="swiggy-dish-row">
-                          <div className="swiggy-dish-left">
-                            <div className="swiggy-dish-badges">
-                              <span className="veg-square" title="Vegetarian" />
-                              {item.bestseller && (
-                                <span className="bestseller-tag">
-                                  <Star size={12} fill="currentColor" />
-                                  Popular
-                                </span>
-                              )}
-                              {item.seasonalKey && (
-                                <button
-                                  type="button"
-                                  className="seasonal-tag-btn"
-                                  onClick={() =>
-                                    setExpandedSeasonalKey(
-                                      expandedSeasonalKey === item.seasonalKey
-                                        ? null
-                                        : (item.seasonalKey ?? null),
-                                    )
-                                  }
-                                >
-                                  <Leaf size={11} />
-                                  Seasonal (
-                                  {activeSeason
-                                    ? SEASON_BRACKET_LABELS[activeSeason]
-                                    : 'All'}
-                                  )
-                                </button>
-                              )}
-                            </div>
+                <div className="meal-card-body">
+                  <div className="meal-title-row">
+                    <h3 className="meal-card-title">{MEAL_TITLES[slot.meal]}</h3>
+                    <span className="meal-card-time">
+                      {formatCompactTiming(slot.display)}
+                    </span>
+                  </div>
 
-                            <h4 className="swiggy-dish-name">{item.name}</h4>
-
-                            {item.seasonalKey &&
-                              expandedSeasonalKey === item.seasonalKey &&
-                              item.allSeasons && (
-                                <div className="season-compare-box">
-                                  {(
-                                    [
-                                      'aug-oct',
-                                      'nov-feb',
-                                      'mar-may',
-                                    ] as SeasonBracket[]
-                                  ).map((b) => (
-                                    <div
-                                      key={b}
-                                      style={{
-                                        display: 'flex',
-                                        justifyContent: 'space-between',
-                                        gap: 12,
-                                        fontWeight:
-                                          b === activeSeason ? 800 : 500,
-                                        color:
-                                          b === activeSeason
-                                            ? 'var(--swiggy)'
-                                            : 'var(--text-secondary)',
-                                      }}
-                                    >
-                                      <span>{SEASON_BRACKET_LABELS[b]}</span>
-                                      <span>{item.allSeasons?.[b]}</span>
-                                    </div>
-                                  ))}
-                                </div>
-                              )}
-
-                            {item.subtitle && (
-                              <div className="swiggy-dish-sub">{item.subtitle}</div>
-                            )}
-
-                            {item.description && (
-                              <div className="swiggy-dish-desc">
-                                {item.description}
-                              </div>
-                            )}
-                          </div>
-
-                          <div className="swiggy-dish-right">
-                            <img
-                              className="swiggy-dish-photo"
-                              src={item.image}
-                              alt={item.name}
-                              loading="lazy"
-                            />
-                            <span
-                              className={`swiggy-photo-pill ${item.pillTone ?? 'veg'}`}
-                            >
-                              {item.pillLabel}
-                            </span>
-                          </div>
-                        </div>
-                      ))}
+                  {(isLiveCard || isNextCard) && (
+                    <div className="serving-status-pill">
+                      <span className="serving-dot" aria-hidden="true" />
+                      <span>
+                        {isUrgentCard
+                          ? `Closing in ${countdownText}`
+                          : isLiveCard
+                            ? `Serving now · ${countdownText} left`
+                            : `Up next · in ${countdownText}`}
+                      </span>
                     </div>
                   )}
+
+                  {renderMealItems(slot.meal)}
                 </div>
-              </div>
+
+                <div className="meal-art-box">
+                  <img
+                    className="meal-art-img"
+                    src={MEAL_ART[slot.meal]}
+                    alt={`${MEAL_TITLES[slot.meal]} illustration`}
+                  />
+                </div>
+              </article>
             );
           })}
         </div>
-      </div>
+      </section>
 
-      {/* RIGHT SIDEBAR: MESS TIMINGS & SERVICES */}
-      <aside className="swiggy-sidebar" aria-label="Mess Timings and Services">
-        <div>
-          <div className="sidebar-head">
-            <h3 className="sidebar-title">Mess Timings</h3>
-            <button
-              type="button"
-              className={`small-btn ${manualHolidayMode ? 'active' : ''}`}
-              onClick={toggleHolidayMode}
-            >
-              <Sun size={11} />
-              {now.getDay() === 0
-                ? 'Sunday'
-                : manualHolidayMode
-                  ? 'Holiday: ON'
-                  : 'Holiday'}
-            </button>
-          </div>
-
-          <div>
-            {liveStatus.todayTimings.map((slot) => {
-              const startSec = slot.startMin * 60;
-              const endSec = slot.endMin * 60;
-              const isLiveSlot =
-                liveStatus.currentTotalSeconds >= startSec &&
-                liveStatus.currentTotalSeconds < endSec;
-              const isEnding =
-                isLiveSlot && endSec - liveStatus.currentTotalSeconds <= 15 * 60;
-              const isDone = liveStatus.currentTotalSeconds >= endSec;
-              const minsLeft = Math.ceil(
-                (endSec - liveStatus.currentTotalSeconds) / 60,
-              );
-
-              return (
-                <button
-                  key={slot.meal}
-                  type="button"
-                  className="timing-item"
-                  onClick={() => handleSelectMeal(todayCycleIndex, slot.meal)}
-                >
-                  <div>
-                    <div className="timing-title">{slot.shortLabel}</div>
-                    <div className="timing-range">{slot.display}</div>
-                    {isEnding && (
-                      <div className="timing-urgent">
-                        Closes in {minsLeft} min
-                      </div>
-                    )}
-                  </div>
-                  <span
-                    className={`state-pill ${
-                      isEnding ? 'urgent' : isLiveSlot ? 'live' : ''
-                    }`}
-                  >
-                    {isEnding
-                      ? 'Ending Soon'
-                      : isLiveSlot
-                        ? 'Live'
-                        : isDone
-                          ? 'Done'
-                          : 'Upcoming'}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+      {/* RIGHT / WEEKLY MENU & HIGHLIGHTS PANE */}
+      <aside
+        className={`weekly-pane ${mobileTab !== 'weekly' ? 'pane-hidden-mobile' : ''}`}
+        aria-label="Weekly Menu"
+      >
+        <div className="weekly-header">
+          <h2 className="weekly-title">Weekly Menu</h2>
+          <span className="weekly-cycle-label" style={{ color: 'var(--ink-muted)' }}>
+            14-Day Loop
+          </span>
         </div>
 
-        <div>
-          <div className="sidebar-head">
-            <h3 className="sidebar-title">Student Services</h3>
-            <button type="button" className="small-btn" onClick={onOpenInfo}>
-              UMS Path
-            </button>
-          </div>
+        <div className="week-toggle-pills" role="tablist" aria-label="Cycle week">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={weeklyTab === 1}
+            className={`week-pill-btn ${weeklyTab === 1 ? 'active' : ''}`}
+            onClick={() => setWeeklyTab(1)}
+          >
+            Week 1
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={weeklyTab === 2}
+            className={`week-pill-btn ${weeklyTab === 2 ? 'active' : ''}`}
+            onClick={() => setWeeklyTab(2)}
+          >
+            Week 2
+          </button>
+        </div>
 
-          <div>
-            <button type="button" className="service-btn" onClick={onOpenInfo}>
-              <span className="service-ico">
-                <Backpack size={14} />
-              </span>
-              <div>
-                <div className="service-label">Packed Breakfast Option</div>
-                <div className="service-desc">Opt via UMS Special Food Services</div>
+        <div className="weekly-parchment-list">
+          {weeklyListDays.map(({ day, isToday, formatted }) => {
+            const isSelected = day.index === selectedDayIndex;
+            return (
+              <button
+                key={day.id}
+                type="button"
+                className={`weekly-day-row ${isSelected ? 'selected' : ''}`}
+                onClick={() => {
+                  handleSelectDay(day.index);
+                  onChangeMobileTab('today');
+                }}
+              >
+                <div className="weekly-day-left">
+                  <span className="weekly-day-text">{formatted}</span>
+                  {isToday && <span className="today-badge">Today</span>}
+                  <span className="weekly-cycle-label">{day.label}</span>
+                </div>
+                <ChevronRight size={17} color="#6b5b4e" />
+              </button>
+            );
+          })}
+        </div>
+
+        <h3 className="highlights-heading">
+          <Flame size={18} color="var(--burnt)" />
+          <span>This Week Highlights</span>
+        </h3>
+
+        <div className="highlights-grid">
+          {weekHighlights.map((item) => (
+            <button
+              key={item.title}
+              type="button"
+              className="highlight-card"
+              onClick={() => {
+                handleSelectDay(item.dayIndex);
+                onChangeMobileTab('today');
+              }}
+            >
+              <div
+                className={`highlight-art-wrap ${item.forest ? 'forest' : ''}`}
+              >
+                <img src={item.image} alt={item.title} />
+              </div>
+              <div className="highlight-card-body">
+                <div className="highlight-title">{item.title}</div>
+                <div className="highlight-sub">{item.sub}</div>
               </div>
             </button>
-
-            <button type="button" className="service-btn" onClick={onOpenInfo}>
-              <span className="service-ico">
-                <Utensils size={14} />
-              </span>
-              <div>
-                <div className="service-label">Academic Lunch Box Delivery</div>
-                <div className="service-desc">Delivered near academic blocks</div>
-              </div>
-            </button>
-
-            <button type="button" className="service-btn" onClick={onOpenInfo}>
-              <span className="service-ico">
-                <HeartHandshake size={14} />
-              </span>
-              <div>
-                <div className="service-label">Soft Food &amp; Satvik Meals</div>
-                <div className="service-desc">Recovery &amp; fasting support</div>
-              </div>
-            </button>
-
-            <button type="button" className="service-btn" onClick={onOpenInfo}>
-              <span className="service-ico">
-                <Flame size={14} />
-              </span>
-              <div>
-                <div className="service-label">Warm Water Facility</div>
-                <div className="service-desc">Available at mess during winters</div>
-              </div>
-            </button>
-          </div>
+          ))}
         </div>
       </aside>
     </div>

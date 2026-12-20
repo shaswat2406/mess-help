@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  CalendarDays,
+  Home,
   Info,
-  MapPin,
   Moon,
   Search,
   Sun,
@@ -17,6 +18,7 @@ import {
 } from './utils/cycle';
 
 type ThemeMode = 'light' | 'dark';
+export type MobileTab = 'today' | 'weekly';
 
 export default function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => {
@@ -26,7 +28,7 @@ export default function App() {
     } catch {
       // ignore
     }
-    return 'light';
+    return 'dark';
   });
 
   const [weekOffset, setWeekOffset] = useState<0 | 7>(() => {
@@ -39,8 +41,16 @@ export default function App() {
     return 0;
   });
 
-  const [searchFocused, setSearchFocused] = useState(false);
-  const [resetSignal, setResetSignal] = useState(0);
+  const [holidayMode, setHolidayMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('unihelp_holiday_mode') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const [mobileTab, setMobileTab] = useState<MobileTab>('today');
+  const [searchOpen, setSearchOpen] = useState(false);
   const [seasonOverride, setSeasonOverride] = useState<SeasonBracket | 'auto'>(
     'auto',
   );
@@ -55,6 +65,17 @@ export default function App() {
     }
   }, [theme]);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (infoOpen) setInfoOpen(false);
+        else if (searchOpen) setSearchOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [infoOpen, searchOpen]);
+
   const handleWeekOffsetChange = (offset: 0 | 7) => {
     setWeekOffset(offset);
     try {
@@ -64,91 +85,131 @@ export default function App() {
     }
   };
 
+  const toggleHolidayMode = () => {
+    setHolidayMode((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('unihelp_holiday_mode', String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
   const [now] = useState<Date>(() => new Date());
   const todayLabel = useMemo(
     () => getDayMenuByIndex(getCycleIndexForDate(now, weekOffset)).label,
     [now, weekOffset],
   );
   const autoSeason = useMemo(() => getSeasonBracket(now), [now]);
-  const formattedToday = useMemo(
-    () =>
-      now.toLocaleDateString('en-IN', {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-      }),
-    [now],
-  );
 
   return (
     <div className="app-shell">
-      <header className="swiggy-topbar">
-        <div className="swiggy-topbar-inner">
-          <div className="brand-cluster">
-            <div className="swiggy-mark" aria-hidden="true">
+      <header className="app-topbar">
+        <div className="topbar-inner">
+          <div className="brand-group">
+            <div className="brand-bowl-icon" aria-hidden="true">
               <UtensilsCrossed size={20} />
             </div>
             <div>
-              <h1 className="brand-name">Mess Help</h1>
-              <p className="location-breadcrumb">
-                <MapPin size={12} color="var(--swiggy)" />
-                <strong>Boys Hostel Mess</strong>
-                <span>• {todayLabel} • {formattedToday}</span>
-              </p>
+              <h1 className="brand-title">Mess Help</h1>
+              <p className="brand-sub">Boys Hostel · 14&#8209;Day Cycle</p>
             </div>
           </div>
 
-          <nav className="topbar-nav" aria-label="Primary navigation">
+          <div className="topbar-actions">
             <button
               type="button"
-              className="nav-action-link"
-              onClick={() => setResetSignal((n) => n + 1)}
-            >
-              Live Now
-            </button>
-            <button
-              type="button"
-              className={`nav-action-link ${searchFocused ? 'active' : ''}`}
+              className={`icon-action ${searchOpen ? 'active' : ''}`}
               onClick={() => {
-                setSearchFocused(true);
-                const el = document.getElementById('swiggy-dish-search');
-                el?.focus();
-                el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                setMobileTab('today');
+                setSearchOpen((prev) => !prev);
               }}
+              aria-label="Search dishes"
+              aria-expanded={searchOpen}
+              title="Search dishes"
             >
-              <Search size={15} />
-              <span>Search</span>
+              <Search size={18} />
             </button>
             <button
               type="button"
-              className="nav-action-link"
+              className="icon-action"
               onClick={() => setInfoOpen(true)}
+              aria-label="Timings, services and settings"
+              title="Timings, services and settings"
             >
-              <Info size={15} />
-              <span>Services</span>
+              <Info size={18} />
             </button>
             <button
               type="button"
-              className="theme-icon-btn"
+              className="icon-action"
               onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
               aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
               title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
             >
-              {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
             </button>
-          </nav>
+          </div>
         </div>
       </header>
 
-      <main className="swiggy-main">
+      <main className="workspace-main">
         <MessFoodLive
-          key={resetSignal}
           weekOffset={weekOffset}
           seasonOverride={seasonOverride}
-          onSearchBlur={() => setSearchFocused(false)}
-          onOpenInfo={() => setInfoOpen(true)}
+          holidayMode={holidayMode}
+          searchOpen={searchOpen}
+          onCloseSearch={() => setSearchOpen(false)}
+          mobileTab={mobileTab}
+          onChangeMobileTab={setMobileTab}
         />
       </main>
+
+      {/* Mobile Native Bottom Navigation */}
+      <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
+        <button
+          type="button"
+          className={`bottom-tab-btn ${mobileTab === 'today' && !searchOpen ? 'active' : ''}`}
+          onClick={() => {
+            setSearchOpen(false);
+            setMobileTab('today');
+          }}
+        >
+          <Home size={19} />
+          <span>Today</span>
+        </button>
+        <button
+          type="button"
+          className={`bottom-tab-btn ${mobileTab === 'weekly' && !searchOpen ? 'active' : ''}`}
+          onClick={() => {
+            setSearchOpen(false);
+            setMobileTab('weekly');
+          }}
+        >
+          <CalendarDays size={19} />
+          <span>Weekly</span>
+        </button>
+        <button
+          type="button"
+          className={`bottom-tab-btn ${searchOpen ? 'active' : ''}`}
+          onClick={() => {
+            setMobileTab('today');
+            setSearchOpen((prev) => !prev);
+          }}
+        >
+          <Search size={19} />
+          <span>Search</span>
+        </button>
+        <button
+          type="button"
+          className={`bottom-tab-btn ${infoOpen ? 'active' : ''}`}
+          onClick={() => setInfoOpen(true)}
+        >
+          <Info size={19} />
+          <span>Services</span>
+        </button>
+      </nav>
 
       <InfoModal
         open={infoOpen}
@@ -159,6 +220,8 @@ export default function App() {
         onChangeSeasonOverride={setSeasonOverride}
         autoSeason={autoSeason}
         todayLabel={todayLabel}
+        holidayMode={holidayMode}
+        onToggleHolidayMode={toggleHolidayMode}
       />
     </div>
   );

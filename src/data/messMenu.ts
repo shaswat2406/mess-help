@@ -487,7 +487,7 @@ export const MESS_CYCLE_DAYS: DayMenu[] = [
     breakfast: {
       item1North: 'Plain Prantha',
       item1Accompaniment: 'Aloo Bhujia',
-      item2: 'Vegetable Macroni',
+      item2: 'Vegetable Macaroni',
       item2Accompaniment: 'Tomato Ketchup',
       item3South: 'Minapa Punugulu',
       item3Accompaniment: 'South Tomato Chutney',
@@ -895,7 +895,7 @@ export const MESS_CYCLE_DAYS: DayMenu[] = [
     breakfast: {
       item1North: 'Missa Prantha',
       item1Accompaniment: 'Pickle',
-      item2: 'Vegetable Macroni',
+      item2: 'Vegetable Macaroni',
       item2Accompaniment: 'Tomato Ketchup',
       item3South: 'Idli with Sambhar',
       item3Accompaniment: 'Coconut Chutney',

@@ -1,4 +1,5 @@
-import { X, Clock, Info, Sparkles, RefreshCw, ArrowRight } from 'lucide-react';
+import { useEffect } from 'react';
+import { X } from 'lucide-react';
 import {
   MESS_NOTES,
   MESS_SERVICES_2026_2027,
@@ -17,6 +18,19 @@ interface InfoModalProps {
   onChangeSeasonOverride: (val: SeasonBracket | 'auto') => void;
   autoSeason: SeasonBracket | null;
   todayLabel: string;
+  holidayMode: boolean;
+  onToggleHolidayMode: () => void;
+}
+
+function formatShortRange(display: string): string {
+  const m = display.match(
+    /^0?(\d{1,2}:\d{2})\s*(AM|PM)\s*–\s*0?(\d{1,2}:\d{2})\s*(AM|PM)$/i,
+  );
+  if (!m) return display;
+  const [, t1, p1, t2, p2] = m;
+  const s1 = p1.toLowerCase();
+  const s2 = p2.toLowerCase();
+  return s1 === s2 ? `${t1}–${t2} ${s2}` : `${t1} ${s1}–${t2} ${s2}`;
 }
 
 export function InfoModal({
@@ -28,89 +42,132 @@ export function InfoModal({
   onChangeSeasonOverride,
   autoSeason,
   todayLabel,
+  holidayMode,
+  onToggleHolidayMode,
 }: InfoModalProps) {
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [open]);
+
   if (!open) return null;
 
   return (
-    <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-label="Mess Timings and Services">
+    <div
+      className="modal-backdrop"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Mess Timings and Services"
+    >
       <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h2>Mess Info, Timings &amp; Services</h2>
-          <button type="button" className="icon-btn square" onClick={onClose} aria-label="Close modal">
+          <h2>Mess Info &amp; Preferences</h2>
+          <button
+            type="button"
+            className="icon-action"
+            onClick={onClose}
+            aria-label="Close"
+            style={{ background: '#efe2cd', color: '#1d1612', borderColor: 'transparent' }}
+          >
             <X size={18} />
           </button>
         </div>
 
         <div className="modal-content">
-          {/* Cycle Calibration */}
           <div className="info-block">
-            <h3>
-              <RefreshCw size={13} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
-              14-Day Cycle Calibration
-            </h3>
-            <div className="calibration-box">
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                Today is automatically tracked as <strong>{todayLabel}</strong> (loops{' '}
-                <code>Saturday 2 → Sunday 1</code>). If the hostel ever shifts weeks:
+            <h3>Schedule Settings</h3>
+
+            <div className="settings-row">
+              <div>
+                <div className="settings-label">Holiday Timings</div>
+                <div className="settings-desc">
+                  Use Sunday / holiday hours on weekdays
+                </div>
               </div>
-              <div className="week-switch" style={{ width: 'fit-content' }}>
+              <div className="modal-seg">
                 <button
                   type="button"
-                  className={`week-tab ${weekOffset === 0 ? 'active' : ''}`}
-                  onClick={() => onChangeWeekOffset(0)}
+                  className={`modal-seg-btn ${!holidayMode ? 'active' : ''}`}
+                  onClick={() => holidayMode && onToggleHolidayMode()}
                 >
-                  Default (Dec 17 = Thu 2)
+                  Regular
                 </button>
                 <button
                   type="button"
-                  className={`week-tab ${weekOffset === 7 ? 'active' : ''}`}
-                  onClick={() => onChangeWeekOffset(7)}
+                  className={`modal-seg-btn ${holidayMode ? 'active' : ''}`}
+                  onClick={() => !holidayMode && onToggleHolidayMode()}
                 >
-                  Swap Week 1 ↔ Week 2
+                  Holiday
                 </button>
               </div>
             </div>
-          </div>
 
-          {/* Season Bracket Preview */}
-          <div className="info-block">
-            <h3>
-              <Sparkles size={13} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
-              Seasonal Vegetable Bracket
-            </h3>
-            <div className="calibration-box">
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                Auto-detected season:{' '}
-                <strong>{autoSeason ? SEASON_BRACKET_LABELS[autoSeason] : 'Off-bracket (Jun–Jul)'}</strong>
+            <div className="settings-row">
+              <div>
+                <div className="settings-label">Cycle Week</div>
+                <div className="settings-desc">
+                  Today is {todayLabel} (loops Saturday 2 to Sunday 1)
+                </div>
               </div>
-              <div className="week-switch" style={{ flexWrap: 'wrap', width: 'fit-content' }}>
+              <div className="modal-seg">
                 <button
                   type="button"
-                  className={`week-tab ${seasonOverride === 'auto' ? 'active' : ''}`}
+                  className={`modal-seg-btn ${weekOffset === 0 ? 'active' : ''}`}
+                  onClick={() => onChangeWeekOffset(0)}
+                >
+                  Default
+                </button>
+                <button
+                  type="button"
+                  className={`modal-seg-btn ${weekOffset === 7 ? 'active' : ''}`}
+                  onClick={() => onChangeWeekOffset(7)}
+                >
+                  Swap W1 / W2
+                </button>
+              </div>
+            </div>
+
+            <div className="settings-row">
+              <div>
+                <div className="settings-label">Seasonal Vegetables</div>
+                <div className="settings-desc">
+                  Current:{' '}
+                  {autoSeason
+                    ? SEASON_BRACKET_LABELS[autoSeason]
+                    : 'Off-bracket'}
+                </div>
+              </div>
+              <div className="modal-seg season-grid">
+                <button
+                  type="button"
+                  className={`modal-seg-btn ${seasonOverride === 'auto' ? 'active' : ''}`}
                   onClick={() => onChangeSeasonOverride('auto')}
                 >
                   Auto
                 </button>
-                {(['aug-oct', 'nov-feb', 'mar-may'] as SeasonBracket[]).map((b) => (
-                  <button
-                    key={b}
-                    type="button"
-                    className={`week-tab ${seasonOverride === b ? 'active' : ''}`}
-                    onClick={() => onChangeSeasonOverride(b)}
-                  >
-                    {SEASON_BRACKET_LABELS[b]}
-                  </button>
-                ))}
+                {(['aug-oct', 'nov-feb', 'mar-may'] as SeasonBracket[]).map(
+                  (b) => (
+                    <button
+                      key={b}
+                      type="button"
+                      className={`modal-seg-btn ${seasonOverride === b ? 'active' : ''}`}
+                      onClick={() => onChangeSeasonOverride(b)}
+                    >
+                      {SEASON_BRACKET_LABELS[b]}
+                    </button>
+                  ),
+                )}
               </div>
             </div>
           </div>
 
-          {/* Mess Timings */}
           <div className="info-block">
-            <h3>
-              <Clock size={13} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
-              Official Mess Timings
-            </h3>
+            <h3>Official Timings</h3>
             <table className="timings-table">
               <thead>
                 <tr>
@@ -123,48 +180,36 @@ export function InfoModal({
                 {MESS_TIMINGS.working.map((slot, idx) => (
                   <tr key={slot.meal}>
                     <td style={{ fontWeight: 700 }}>{slot.shortLabel}</td>
-                    <td>{slot.display}</td>
-                    <td>{MESS_TIMINGS.holiday[idx].display}</td>
+                    <td>{formatShortRange(slot.display)}</td>
+                    <td>{formatShortRange(MESS_TIMINGS.holiday[idx].display)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
 
-          {/* Mess Services 2026-2027 */}
           <div className="info-block">
-            <h3>Mess Services (2026 – 2027)</h3>
+            <h3>Special Services (2026–2027)</h3>
             {MESS_SERVICES_2026_2027.map((svc) => (
-              <div key={svc.title} className="service-item">
-                <div className="service-item-top">
+              <div key={svc.title} className="service-row">
+                <div className="service-row-title">
                   <span>{svc.title}</span>
-                  {svc.tag && <span className="pill accent">{svc.tag}</span>}
+                  {svc.tag && (
+                    <span className="service-row-tag">{svc.tag}</span>
+                  )}
                 </div>
                 <p>{svc.description}</p>
               </div>
             ))}
-            <div style={{ marginTop: 8, marginBottom: 6, fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>
-              How to opt for Soft Food / Packed Breakfast / Lunch Box:
-            </div>
-            <div className="ums-path">
-              {UMS_SERVICE_PATH.map((step, i) => (
-                <span key={step} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                  <span>{step}</span>
-                  {i < UMS_SERVICE_PATH.length - 1 && <ArrowRight size={12} />}
-                </span>
-              ))}
-            </div>
-            <div style={{ marginTop: 8, fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-              <strong>Note:</strong> Extra milk and fresh fruits are available at the Café on a cash basis only.
+            <div className="ums-note">
+              <strong>UMS opt-in path:</strong> {UMS_SERVICE_PATH.join(' → ')}.
+              Extra milk and fresh fruits are available at the Café on cash
+              basis.
             </div>
           </div>
 
-          {/* Committee Notes */}
           <div className="info-block">
-            <h3>
-              <Info size={13} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
-              Committee Notes
-            </h3>
+            <h3>Committee Notes</h3>
             <ol className="notes-list">
               {MESS_NOTES.map((note) => (
                 <li key={note}>{note}</li>
