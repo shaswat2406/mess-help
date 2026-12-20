@@ -20,6 +20,7 @@ interface InfoModalProps {
   todayLabel: string;
   holidayMode: boolean;
   onToggleHolidayMode: () => void;
+  onReplayIntro: () => void;
 }
 
 function formatShortRange(display: string): string {
@@ -44,6 +45,7 @@ export function InfoModal({
   todayLabel,
   holidayMode,
   onToggleHolidayMode,
+  onReplayIntro,
 }: InfoModalProps) {
   useEffect(() => {
     if (!open) return;
@@ -163,6 +165,22 @@ export function InfoModal({
                   ),
                 )}
               </div>
+            </div>
+
+            <div className="settings-row">
+              <div>
+                <div className="settings-label">Dragon Mascot Intro</div>
+                <div className="settings-desc">
+                  Replay the animated serpentine loading screen
+                </div>
+              </div>
+              <button
+                type="button"
+                className="modal-seg-btn active"
+                onClick={onReplayIntro}
+              >
+                Replay Intro
+              </button>
             </div>
           </div>
 

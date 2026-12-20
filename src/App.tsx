@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { MessFoodLive } from './components/MessFoodLive';
 import { InfoModal } from './components/InfoModal';
+import { DragonLoader } from './components/DragonLoader';
 import { type SeasonBracket } from './data/messMenu';
 import {
   getCycleIndexForDate,
@@ -56,6 +57,96 @@ export default function App() {
   );
   const [infoOpen, setInfoOpen] = useState(false);
 
+  const [showSplash, setShowSplash] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('unihelp_dragon_seen') !== '1';
+    } catch {
+      return false;
+    }
+  });
+  const [splashFading, setSplashFading] = useState(false);
+  const [inlineSyncing, setInlineSyncing] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('unihelp_dragon_seen') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const dismissSplash = () => {
+    try {
+      localStorage.setItem('unihelp_dragon_seen', '1');
+    } catch {
+      // ignore
+    }
+    setSplashFading(true);
+    window.setTimeout(() => {
+      setShowSplash(false);
+      setSplashFading(false);
+    }, 380);
+  };
+
+  const replayDragonSplash = () => {
+    setInfoOpen(false);
+    setSplashFading(false);
+    setShowSplash(true);
+  };
+
+  useEffect(() => {
+    const base = import.meta.env.BASE_URL;
+    const criticalImages = [
+      `${base}images/hero-bowl.jpg`,
+      `${base}images/breakfast.jpg`,
+      `${base}images/lunch.jpg`,
+      `${base}images/snacks.jpg`,
+      `${base}images/dinner.jpg`,
+    ];
+
+    const preload = Promise.allSettled([
+      document.fonts?.ready ?? Promise.resolve(),
+      ...criticalImages.map(
+        (src) =>
+          new Promise<void>((resolve) => {
+            const img = new Image();
+            img.onload = () => resolve();
+            img.onerror = () => resolve();
+            img.src = src;
+          }),
+      ),
+    ]);
+
+    let cancelled = false;
+    if (showSplash && !splashFading) {
+      const cap = window.setTimeout(() => {
+        if (!cancelled) dismissSplash();
+      }, 1150);
+
+      preload.then(() => {
+        // Complete smoothly as soon as assets & fonts settle (never artificially stalled)
+        window.setTimeout(() => {
+          if (!cancelled) dismissSplash();
+        }, 120);
+      });
+
+      return () => {
+        cancelled = true;
+        window.clearTimeout(cap);
+      };
+    }
+
+    if (inlineSyncing) {
+      preload.then(() => {
+        window.setTimeout(() => {
+          if (!cancelled) setInlineSyncing(false);
+        }, 250);
+      });
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [showSplash, splashFading, inlineSyncing]);
+
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     try {
@@ -64,6 +155,15 @@ export default function App() {
       // ignore
     }
   }, [theme]);
+
+  useEffect(() => {
+    if (!showSplash) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [showSplash]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -119,6 +219,11 @@ export default function App() {
           </div>
 
           <div className="topbar-actions">
+            <DragonLoader
+              variant="inline"
+              message={inlineSyncing ? 'Syncing menu...' : 'Mascot'}
+              onClickInline={replayDragonSplash}
+            />
             <button
               type="button"
               className={`icon-action ${searchOpen ? 'active' : ''}`}
@@ -226,7 +331,16 @@ export default function App() {
         todayLabel={todayLabel}
         holidayMode={holidayMode}
         onToggleHolidayMode={toggleHolidayMode}
+        onReplayIntro={replayDragonSplash}
       />
+
+      {showSplash && (
+        <DragonLoader
+          variant="splash"
+          fading={splashFading}
+          onDismiss={dismissSplash}
+        />
+      )}
     </div>
   );
 }

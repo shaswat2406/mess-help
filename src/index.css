@@ -726,7 +726,6 @@ button {
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  transition: transform 0.16s ease;
 }
 
 @media (min-width: 640px) {
@@ -734,10 +733,6 @@ button {
     width: 124px;
     height: 114px;
   }
-}
-
-.meal-card:hover .meal-art-box {
-  transform: scale(1.03);
 }
 
 .meal-art-img {
@@ -1262,4 +1257,204 @@ button {
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--ink-muted);
+}
+
+/* =========================================================
+   SIGNATURE DRAGON MASCOT LOADER (SPLASH & INLINE)
+   ========================================================= */
+.dragon-splash-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background-color: var(--canvas);
+  background-image: var(--wave-pattern);
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  opacity: 1;
+  transition: opacity 0.38s ease, transform 0.38s ease;
+}
+
+.dragon-splash-overlay.is-fading {
+  opacity: 0;
+  transform: scale(1.02);
+  pointer-events: none;
+}
+
+.dragon-splash-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  max-width: 340px;
+}
+
+.dragon-stage-wrap {
+  width: 240px;
+  height: 240px;
+  display: grid;
+  place-items: center;
+}
+
+@media (min-width: 640px) {
+  .dragon-stage-wrap {
+    width: 276px;
+    height: 276px;
+  }
+}
+
+.dragon-stage-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.dragon-splash-brand {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 2.1rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+  line-height: 1.05;
+}
+
+.dragon-splash-msg {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.dragon-skip-btn {
+  margin-top: 8px;
+  min-height: 38px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--canvas-elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  font-weight: 700;
+  transition: border-color 0.14s ease, color 0.14s ease;
+}
+
+.dragon-skip-btn:hover {
+  border-color: var(--burnt);
+  color: var(--burnt);
+}
+
+/* Inline Dragon Mascot Pill (subsequent visits / quick replay) */
+.dragon-inline-pill {
+  display: none;
+  height: 44px;
+  padding: 0 12px 0 7px;
+  border-radius: 12px;
+  background: var(--canvas-elevated);
+  border: 1px solid var(--border);
+  align-items: center;
+  gap: 5px;
+  color: var(--ink-soft);
+  font-size: 0.74rem;
+  font-weight: 700;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+@media (min-width: 520px) {
+  .dragon-inline-pill {
+    display: inline-flex;
+  }
+}
+
+.dragon-inline-pill:hover {
+  border-color: var(--burnt);
+  color: var(--ink);
+}
+
+.dragon-inline-svg {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+}
+
+.dragon-inline-text {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .dragon-inline-text {
+    display: inline;
+  }
+}
+
+@keyframes dragonCloudFloatA {
+  0%,
+  100% {
+    transform: translate(46px, 58px);
+  }
+  50% {
+    transform: translate(56px, 51px);
+  }
+}
+
+@keyframes dragonCloudFloatB {
+  0%,
+  100% {
+    transform: translate(246px, 276px);
+  }
+  50% {
+    transform: translate(236px, 269px);
+  }
+}
+
+@keyframes dragonWindFlow {
+  0% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -48;
+  }
+}
+
+@keyframes dragonPearlBreathe {
+  0%,
+  100% {
+    transform: scale(1);
+    transform-origin: 180px 180px;
+  }
+  50% {
+    transform: scale(1.06);
+    transform-origin: 180px 180px;
+  }
+}
+
+.dragon-kumo.kumo-1 {
+  animation: dragonCloudFloatA 5.4s ease-in-out infinite;
+}
+
+.dragon-kumo.kumo-2 {
+  animation: dragonCloudFloatB 6.1s ease-in-out infinite;
+}
+
+.dragon-wind-arc {
+  stroke-dasharray: 28 20;
+  animation: dragonWindFlow 2.4s linear infinite;
+}
+
+.dragon-pearl {
+  animation: dragonPearlBreathe 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dragon-kumo.kumo-1,
+  .dragon-kumo.kumo-2,
+  .dragon-wind-arc,
+  .dragon-pearl {
+    animation: none !important;
+  }
+
+  .dragon-splash-overlay {
+    transition: none;
+  }
 }
